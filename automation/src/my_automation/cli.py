@@ -20,6 +20,13 @@ def main():
         if choice not in workflows:
             print("Invalid selection. Choose 1, 2, 3, 4, or q."); continue
         name, scrape, generate = workflows[choice]
-        print(f"\nRunning {name}..."); scrape(); generate(); print(f"Finished {name}.")
+        print(f"\nRunning {name}...")
+        if choice == "4":
+            keyword = input("Search keyword (optional; leave blank to scrape all): ").strip()
+            scrape(["--keyword", keyword])
+        else:
+            scrape()
+        generate()
+        print(f"Finished {name}.")
 
 if __name__ == "__main__": main()

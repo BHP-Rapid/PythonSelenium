@@ -20,6 +20,11 @@ CONFIG_PATH = PROJECT_ROOT / "config" / "profile_pdf_config.json"
 LOGGER = logging.getLogger(__name__)
 
 
+class _ConsoleWarningFilter(logging.Filter):
+    def filter(self, record):
+        return record.levelno < logging.WARNING
+
+
 def load_config():
     with CONFIG_PATH.open(encoding="utf-8-sig") as source:
         return json.load(source)
@@ -148,6 +153,10 @@ def draw_gender_mark(page_canvas, labels, profile, config):
 
 def main():
     setup_logging(PROJECT_ROOT / "logs" / "fill_profile_template.log")
+    warning_filter = _ConsoleWarningFilter()
+    for handler in logging.getLogger().handlers:
+        if isinstance(handler, logging.StreamHandler) and not isinstance(handler, logging.FileHandler):
+            handler.addFilter(warning_filter)
     config = load_config()
     data_path = PROJECT_ROOT / config["data_json"]
     template_path = PROJECT_ROOT / config["template_pdf"]

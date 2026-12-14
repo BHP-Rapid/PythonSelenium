@@ -74,6 +74,18 @@
     "body": {
       "by": "XPATH",
       "value": "//body"
+    },
+    "search_input": {
+      "by": "XPATH",
+      "value": "//input[@type=\"search\"]"
+    },
+    "previous_page": {
+      "by": "XPATH",
+      "value": "//button[@aria-label=\"Previous page\"]"
+    },
+    "results_summary": {
+      "by": "XPATH",
+      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" panel-toolbar \")]//p"
     }
   },
   "field_map": {
@@ -193,5 +205,9 @@
         "date"
       ]
     }
+  },
+  "search": {
+    "submit": "live",
+    "debounce_seconds": 0.5
   }
 }

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -72,9 +73,11 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=get_env("BASE_URL", DEFAULT_URL), help="Dashboard URL")
     parser.add_argument(
-        "--output", type=Path, default=Path(get_env("OUTPUT_PATH", str(DEFAULT_OUTPUT))),
+        "--output", type=Path, default=None,
         help="JSON output path (relative paths are under the automation project)",
     )
+    parser.add_argument("-k", "--keyword", default=get_env("SEARCH_KEYWORD", ""), help="Only scrape profiles matching this keyword")
+    parser.add_argument("--search-submit", choices=("live", "enter"), default=CONFIG["search"]["submit"])
     parser.add_argument("--username", default=get_env("APP_USERNAME", CONFIG["default_username"]))
     parser.add_argument("--password", default=get_env("APP_PASSWORD", CONFIG["default_password"]))
     parser.add_argument("--headless", action="store_true", help="Run Chrome without a visible window")
@@ -82,6 +85,11 @@ def parse_args(argv=None):
     parser.add_argument("--max-pages", type=int, default=DEFAULT_MAX_PAGES)
     parser.add_argument("--retries", type=int, default=DEFAULT_RETRIES, help="Retries after the initial row attempt")
     args = parser.parse_args(argv)
+    args.keyword = args.keyword.strip()
+    if args.output is None:
+        configured_output = get_env("OUTPUT_PATH")
+        output = Path(configured_output) if configured_output else DEFAULT_OUTPUT
+        args.output = output
     if args.timeout < 1 or args.max_pages < 1 or args.retries < 0:
         parser.error("--timeout and --max-pages must be positive; --retries cannot be negative")
     return args
@@ -179,6 +187,48 @@ def scrape_row(driver, wait, row_index, retries):
     return None
 
 
+def _search_state(driver):
+    rows = driver.find_elements(*SELECTORS["rows"])
+    summaries = driver.find_elements(*SELECTORS["results_summary"])
+    summary = summaries[0].text if summaries else ""
+    return len(rows), tuple(row.text for row in rows), summary
+
+
+def search_keyword(driver, wait, keyword, submit="live"):
+    search = wait.until(EC.visibility_of_element_located(SELECTORS["search_input"]))
+    previous = _search_state(driver)
+    try:
+        search.clear()
+    except WebDriverException:
+        search.send_keys(Keys.CONTROL, "a")
+        search.send_keys(Keys.DELETE)
+    search.send_keys(keyword)
+    if submit == "enter":
+        search.send_keys(Keys.ENTER)
+    time.sleep(CONFIG["search"]["debounce_seconds"])
+    try:
+        wait.until(lambda browser: _search_state(browser) != previous)
+    except TimeoutException:
+        # An unchanged table is valid when every displayed row matches the keyword.
+        if not previous[1] or not all(keyword.casefold() in row.casefold() for row in previous[1]):
+            raise RuntimeError("Search input did not update the profile table")
+    state = _search_state(driver)
+    match = re.search(r"Showing (\d+) of", state[2])
+    count = int(match.group(1)) if match else state[0]
+    LOGGER.info("Keyword %r: %d profiles found", keyword, count)
+    return count
+
+
+def reset_to_first_page(driver, wait):
+    while True:
+        buttons = driver.find_elements(*SELECTORS["previous_page"])
+        if not buttons or is_disabled(buttons[0]):
+            return
+        before = _search_state(driver)
+        buttons[0].click()
+        wait.until(lambda browser: _search_state(browser) != before)
+
+
 def next_page_button(driver):
     buttons = driver.find_elements(*SELECTORS["next_page"])
     return buttons[0] if buttons else None
@@ -253,6 +303,7 @@ def scrape(args):
     should_write_output = False
     started = time.monotonic()
     unrecoverable_error = None
+    filtered_count = None
     try:
         driver = build_driver(args.headless)
         wait = WebDriverWait(driver, args.timeout)
@@ -263,8 +314,13 @@ def scrape(args):
         login_if_needed(driver, wait, args.username, args.password)
         wait.until(EC.presence_of_element_located(SELECTORS["table"]))
         should_write_output = True
+        if args.keyword:
+            filtered_count = search_keyword(driver, wait, args.keyword, args.search_submit)
+            reset_to_first_page(driver, wait)
+            if filtered_count == 0:
+                LOGGER.info("No results for keyword %r", args.keyword)
 
-        while pages_visited < args.max_pages:
+        while filtered_count != 0 and pages_visited < args.max_pages:
             pages_visited += 1
             rows = wait.until(lambda browser: browser.find_elements(*SELECTORS["rows"]))
             row_count = len(rows)
@@ -317,9 +373,11 @@ def scrape(args):
 
     duration = time.monotonic() - started
     LOGGER.info(
-        "Scrape summary: pages=%d, records=%d, duplicate rows skipped=%d, rows failed=%d, duration=%.1fs, output=%s",
-        pages_visited, len(records), skipped_duplicates, failed_rows, duration, output_path,
+        "Scrape summary: keyword=%r, filtered=%s, pages=%d, records=%d, duplicate rows skipped=%d, rows failed=%d, duration=%.1fs, output=%s",
+        args.keyword or None, filtered_count, pages_visited, len(records), skipped_duplicates, failed_rows, duration, output_path,
     )
+    if filtered_count is not None and filtered_count != len(records):
+        LOGGER.warning("Filtered result count (%d) differs from scraped profile count (%d)", filtered_count, len(records))
     if unrecoverable_error:
         return 1
     return 1 if failed_rows else 0
@@ -333,3 +391,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
