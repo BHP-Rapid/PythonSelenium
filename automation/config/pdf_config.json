@@ -17,23 +17,66 @@
     "font_size": 11,
     "footer_font_size": 9,
     "fields": [
-      {"x": 48, "y": 653, "key": "team"},
-      {"x": 48, "y": 601, "key": "year"},
-      {"x": 310, "y": 601, "key": "league"},
-      {"x": 48, "y": 499, "key": "wins"},
-      {"x": 222, "y": 499, "key": "losses"},
-      {"x": 397, "y": 499, "key": "ot_losses"},
-      {"x": 48, "y": 447, "key": "win_pct"},
-      {"x": 48, "y": 347, "key": "goals_for"},
-      {"x": 222, "y": 347, "key": "goals_against"},
-      {"x": 397, "y": 347, "key": "plus_minus"}
+      {
+        "key": "team",
+        "label": "TEAM NAME",
+        "line_offset": 3.1
+      },
+      {
+        "key": "year",
+        "label": "YEAR / SEASON",
+        "line_offset": 3.1
+      },
+      {
+        "key": "league",
+        "label": "LEAGUE",
+        "line_offset": 3.1
+      },
+      {
+        "key": "wins",
+        "label": "WINS",
+        "line_offset": 3.1
+      },
+      {
+        "key": "losses",
+        "label": "LOSSES",
+        "line_offset": 3.1
+      },
+      {
+        "key": "ot_losses",
+        "label": "OT LOSSES",
+        "line_offset": 3.1
+      },
+      {
+        "key": "win_pct",
+        "label": "WIN %",
+        "line_offset": 3.1
+      },
+      {
+        "key": "goals_for",
+        "label": "GOALS FOR (GF)",
+        "line_offset": 3.1
+      },
+      {
+        "key": "goals_against",
+        "label": "GOALS AGAINST (GA)",
+        "line_offset": 3.1
+      },
+      {
+        "key": "plus_minus",
+        "label": "+ / -",
+        "line_offset": 3.1
+      }
     ],
     "league_value": "NHL",
     "empty_value": "N/A",
     "plus_minus_format": "{:+d}",
     "completed_by_value": "Selenium",
-    "completed_by_position": [48, 112],
-    "date_position": [310, 112],
-    "date_format": "%d-%m-%Y %H:%M:%S"
+    "date_format": "%d-%m-%Y %H:%M:%S",
+    "footer_labels": {
+      "completed_by": "COMPLETED BY",
+      "date": "DATE"
+    },
+    "footer_line_offset": 2.1
   }
 }

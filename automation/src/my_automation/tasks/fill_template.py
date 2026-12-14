@@ -1,4 +1,4 @@
-"""Create one PDF per team-season using config/pdf_config.json."""
+﻿"""Create one PDF per team-season using config/pdf_config.json."""
 from datetime import date
 from io import BytesIO
 from pathlib import Path
@@ -8,6 +8,8 @@ import re
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.colors import HexColor
 from reportlab.pdfgen import canvas
+
+from my_automation.utils.pdf_form_utils import detect_form_geometry, find_field_line
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_PATH = PROJECT_ROOT / "config" / "pdf_config.json"
@@ -35,25 +37,31 @@ def build_team_page(page_size, row, config, template_path):
     page_canvas.setFillColor(HexColor(form["text_color"]))
     page_canvas.setFont(form["font_name"], form["font_size"])
 
+    template_reader = PdfReader(str(template_path))
+    template_page = template_reader.pages[0]
+    labels, lines = detect_form_geometry(template_page, template_reader)
     for field in form["fields"]:
         key = field["key"]
         value = form["league_value"] if key == "league" else row.get(key, "") or form["empty_value"]
         if key == "plus_minus" and value != form["empty_value"]:
             value = form["plus_minus_format"].format(int(value))
-        page_canvas.drawString(field["x"], field["y"], str(value))
+        line = find_field_line(labels, lines, field["label"])
+        page_canvas.drawString(line["left"], line["y"] + field["line_offset"], str(value))
 
     page_canvas.setFont(form["font_name"], form["footer_font_size"])
-    page_canvas.drawString(*form["completed_by_position"], form["completed_by_value"])
-    page_canvas.drawString(
-        *form["date_position"],
-        date.today().strftime(form["date_format"]),
-    )
+    footer = form["footer_labels"]
+    completed_line = find_field_line(labels, lines, footer["completed_by"])
+    date_line = find_field_line(labels, lines, footer["date"])
+    page_canvas.drawString(completed_line["left"], completed_line["y"] + form["footer_line_offset"], form["completed_by_value"])
+    page_canvas.drawString(date_line["left"], date_line["y"] + form["footer_line_offset"], date.today().strftime(form["date_format"]))
     page_canvas.save()
     buffer.seek(0)
 
-    page = PdfReader(str(template_path)).pages[0]
-    page.merge_page(PdfReader(buffer).pages[0])
-    return page
+    reader = PdfReader(str(template_path))
+    writer = PdfWriter()
+    writer.add_page(reader.pages[0])
+    writer.pages[0].merge_page(PdfReader(buffer).pages[0])
+    return writer.pages[0]
 
 
 def main():
@@ -94,3 +102,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -1,4 +1,4 @@
-"""Create one filled staff-directory PDF per person."""
+﻿"""Create one filled staff-directory PDF per person."""
 from io import BytesIO
 from pathlib import Path
 import json
@@ -11,6 +11,8 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfgen import canvas
 from reportlab.platypus import Paragraph
 
+from my_automation.utils.pdf_form_utils import detect_form_geometry, find_field_line
+
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_PATH = PROJECT_ROOT / "config" / "staff_pdf_config.json"
 
@@ -20,10 +22,11 @@ def load_config():
         return json.load(source)
 
 
-def draw_wrapped(page_canvas, value, field, style, missing_value):
+def draw_wrapped(page_canvas, value, field, line, style, missing_value):
     paragraph = Paragraph(escape(str(value or missing_value)), style)
-    _, height = paragraph.wrap(field["width"], field["max_height"])
-    paragraph.drawOn(page_canvas, field["x"], field["top"] - height)
+    width = line["right"] - line["left"]
+    _, height = paragraph.wrap(width, field["max_height"])
+    paragraph.drawOn(page_canvas, line["left"], line["y"] + field["line_offset"] - height)
 
 
 def main():
@@ -55,21 +58,26 @@ def main():
         page_canvas = canvas.Canvas(buffer, pagesize=page_size)
         page_canvas.setFillColor(HexColor(form["text_color"]))
         page_canvas.setFont(form["font_name"], form["font_size"])
+        template_reader = PdfReader(str(template_path))
+        template_page = template_reader.pages[0]
+        labels, lines = detect_form_geometry(template_page, template_reader)
         for field in form["fields"]:
+            line = find_field_line(labels, lines, field["label"])
             draw_wrapped(
                 page_canvas,
                 person.get(field["key"]),
                 field,
+                line,
                 style,
                 form["missing_value"],
             )
         page_canvas.save()
         buffer.seek(0)
 
-        page = PdfReader(str(template_path)).pages[0]
-        page.merge_page(PdfReader(buffer).pages[0])
+        page_reader = PdfReader(str(template_path))
         writer = PdfWriter()
-        writer.add_page(page)
+        writer.add_page(page_reader.pages[0])
+        writer.pages[0].merge_page(PdfReader(buffer).pages[0])
 
         name = person.get("name", naming["fallback_name"])
         safe_name = re.sub(
@@ -88,3 +96,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

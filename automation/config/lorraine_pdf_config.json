@@ -14,22 +14,21 @@
     "fields": [
       {
         "key": "nom",
-        "x": 56,
-        "top": 676,
-        "max_height": 22
-        
+        "max_height": 22,
+        "label": "NAME",
+        "line_offset": 12.1
       },
       {
         "key": "email",
-        "x": 56,
-        "top": 596,
-        "max_height": 22
+        "max_height": 22,
+        "label": "EMAIL",
+        "line_offset": 12.1
       },
       {
         "key": "fonction",
-        "x": 56,
-        "top": 516,
-        "max_height": 36
+        "max_height": 36,
+        "label": "FUNCTION",
+        "line_offset": 12.1
       }
     ],
     "right_margin": 40,

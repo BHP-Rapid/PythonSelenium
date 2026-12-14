@@ -21,12 +21,42 @@
     "paragraph_style_name": "form_value",
     "line_leading": 12,
     "fields": [
-      {"key": "name", "x": 48, "top": 658, "width": 500, "max_height": 20},
-      {"key": "title", "x": 48, "top": 606, "width": 500, "max_height": 42},
-      {"key": "email", "x": 48, "top": 501, "width": 500, "max_height": 20},
-      {"key": "phone", "x": 48, "top": 449, "width": 500, "max_height": 20},
-      {"key": "department", "x": 48, "top": 347, "width": 500, "max_height": 38},
-      {"key": "location", "x": 48, "top": 295, "width": 500, "max_height": 28}
+      {
+        "key": "name",
+        "max_height": 20,
+        "label": "NAME",
+        "line_offset": 8.1
+      },
+      {
+        "key": "title",
+        "max_height": 42,
+        "label": "TITLE",
+        "line_offset": 8.1
+      },
+      {
+        "key": "email",
+        "max_height": 20,
+        "label": "EMAIL",
+        "line_offset": 8.1
+      },
+      {
+        "key": "phone",
+        "max_height": 20,
+        "label": "PHONE",
+        "line_offset": 8.1
+      },
+      {
+        "key": "department",
+        "max_height": 38,
+        "label": "DEPARTMENT",
+        "line_offset": 8.1
+      },
+      {
+        "key": "location",
+        "max_height": 28,
+        "label": "LOCATION",
+        "line_offset": 8.1
+      }
     ]
   }
 }
