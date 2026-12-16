@@ -404,6 +404,13 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                   {valueAt(selected, "personal_details.first_name")}{" "}
                   {valueAt(selected, "personal_details.last_name")}
                 </h2>
+                {selected.photo && (
+                  <img
+                    className="detail-photo"
+                    src={`${import.meta.env.BASE_URL}${selected.photo}`}
+                    alt={`${valueAt(selected, "personal_details.first_name")} ${valueAt(selected, "personal_details.last_name")}`}
+                  />
+                )}
               </div>
               <button
                 className="modal-close"

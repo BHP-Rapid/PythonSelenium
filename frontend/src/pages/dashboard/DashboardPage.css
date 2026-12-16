@@ -27,3 +27,5 @@
 :root[data-theme="dark"] .detail-group h3{color:#9ac6a7}
 :root[data-theme="dark"] .detail-group dd{color:#d5dfd8}
 :root[data-theme="dark"] .modal-backdrop{background:#050a08d9}
+
+.detail-photo{display:block;width:112px;height:112px;margin-top:14px;border-radius:9px;object-fit:cover}
