@@ -2,6 +2,7 @@
   "data_json": "data/output/json/scraped_profiles.json",
   "template_pdf": "template/profile_data_form.pdf",
   "output_dir": "data/output/pdf/profiles",
+  "output_box": "data/output/box",
   "encoding": "utf-8",
   "expected_pages": 2,
   "missing_value": "N/A",
@@ -35,7 +36,7 @@
       "male": "Male",
       "female": "Female"
     },
-    "text": "X",
+    "text": "v",
     "font_name": "Helvetica-Bold",
     "font_size": 10,
     "left_offset": 14

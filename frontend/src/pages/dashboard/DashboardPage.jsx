@@ -317,7 +317,10 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                                     : ""
                                 }
                               >
-                                {valueAt(profile, key) || "—"}
+                                {key === "skills_experience" &&
+                                String(valueAt(profile, key)).length > 20
+                                  ? `${String(valueAt(profile, key)).slice(0, 20)}...`
+                                  : valueAt(profile, key) || "—"}
                                 {key === "personal_details.gender" && (
                                   <span className="sr-only"> ({label})</span>
                                 )}

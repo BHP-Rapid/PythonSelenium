@@ -75,6 +75,46 @@ def detect_template(page, reader, config):
     return labels, lines
 
 
+def draw_bounding_boxes(page_canvas, labels):
+    """Draw detected text bounding boxes in red for template inspection."""
+    page_canvas.saveState()
+    page_canvas.setStrokeColor(HexColor("#ff0000"))
+    page_canvas.setLineWidth(1)
+    for occurrences in labels.values():
+        for bounds in occurrences:
+            page_canvas.rect(
+                bounds["left"],
+                bounds["bottom"],
+                bounds["right"] - bounds["left"],
+                bounds["top"] - bounds["bottom"],
+                stroke=1,
+                fill=0,
+            )
+    page_canvas.restoreState()
+
+
+def save_bounding_box_previews(template_path, pages_config, output_dir, config):
+    """Save each template page with detected text bounds outlined in red."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for page_index, _ in enumerate(pages_config):
+        reader = PdfReader(str(template_path))
+        page = reader.pages[page_index]
+        labels, _ = detect_template(page, reader, config)
+        page_size = (float(page.mediabox.width), float(page.mediabox.height))
+        overlay_buffer = BytesIO()
+        page_canvas = canvas.Canvas(overlay_buffer, pagesize=page_size)
+        draw_bounding_boxes(page_canvas, labels)
+        page_canvas.save()
+        overlay_buffer.seek(0)
+        writer = PdfWriter()
+        writer.add_page(page)
+        writer.pages[0].merge_page(PdfReader(overlay_buffer).pages[0])
+        output_path = output_dir / f"template_page_{page_index + 1}_boxes.pdf"
+        with output_path.open("wb") as destination:
+            writer.write(destination)
+        LOGGER.info("Saved bounding box preview to %s", output_path)
+
+
 def find_label(labels, text, occurrence=0):
     matches = labels.get(text, [])
     if len(matches) <= occurrence:
@@ -161,6 +201,7 @@ def main():
     data_path = PROJECT_ROOT / config["data_json"]
     template_path = PROJECT_ROOT / config["template_pdf"]
     output_dir = PROJECT_ROOT / config["output_dir"]
+    box_output_dir = PROJECT_ROOT / config["output_box"]
 
     with data_path.open(encoding=config["encoding"]) as source:
         profiles = json.load(source)
@@ -175,6 +216,8 @@ def main():
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    box_output_dir.mkdir(parents=True, exist_ok=True)
+    save_bounding_box_previews(template_path, config["pages"], box_output_dir, config)
     for old_pdf in output_dir.glob(config["filename"]["cleanup_glob"]):
         old_pdf.unlink()
 
