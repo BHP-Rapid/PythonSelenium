@@ -193,7 +193,10 @@ def find_box_start(label_box, lines, config):
         and 0 < label_box["baseline"] - line["y"] < settings["box_maximum_heading_gap"]
     ]
     if not candidates:
-        raise ValueError("No input box found below a template section heading")
+        raise ValueError(
+            "No input box boundary found below template heading at "
+            f"y={label_box['baseline']:.1f}; check detection.box_maximum_heading_gap"
+        )
     return max(candidates, key=lambda line: line["y"])
 
 

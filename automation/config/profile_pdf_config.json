@@ -15,7 +15,7 @@
     "underline_baseline_tolerance": 5,
     "box_left_tolerance": 5,
     "box_minimum_width": 100,
-    "box_maximum_heading_gap": 45
+    "box_maximum_heading_gap": 120
   },
   "text": {
     "font_name": "Helvetica",

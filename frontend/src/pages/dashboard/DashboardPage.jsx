@@ -36,13 +36,6 @@ const COLUMNS = [
   ["Field of Study", "education.field_of_study"],
   ["Skills / Experience", "skills_experience"],
 ];
-const GROUPS = [
-  ["Personal details", "personal_details"],
-  ["Contact information", "contact_information"],
-  ["Emergency contact", "emergency_contact"],
-  ["Current position", "current_position"],
-  ["Education", "education"],
-];
 const LABELS = {
   first_name: "First name",
   last_name: "Last name",
@@ -70,8 +63,49 @@ const LABELS = {
   notes: "Notes",
   date: "Record date",
 };
+const RESERVED_FIELDS = new Set(["photo"]);
+const TRUNCATED_FIELDS = new Set(["skills_experience", "notes"]);
 const valueAt = (record, path) =>
   path.split(".").reduce((value, key) => value?.[key], record) ?? "";
+const formatLabel = (field) =>
+  LABELS[field] ||
+  field
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+const formatValue = (value) => {
+  if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) return value.map(formatValue).join(", ");
+  if (typeof value === "object")
+    return Object.entries(value)
+      .map(([key, item]) => `${formatLabel(key)}: ${formatValue(item)}`)
+      .join(", ");
+  return String(value);
+};
+const collectAttributePaths = (profiles) => {
+  const paths = new Set();
+  const visit = (value, prefix = "") => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      if (prefix) paths.add(prefix);
+      return;
+    }
+    Object.entries(value).forEach(([key, child]) => {
+      if (!prefix && RESERVED_FIELDS.has(key)) return;
+      const path = prefix ? `${prefix}.${key}` : key;
+      if (child && typeof child === "object" && !Array.isArray(child))
+        visit(child, path);
+      else paths.add(path);
+    });
+  };
+  profiles.forEach((profile) => visit(profile));
+  return [...paths];
+};
+const labelForPath = (path) => {
+  const parts = path.split(".");
+  return parts.length > 1
+    ? `${formatLabel(parts[parts.length - 1])} (${formatLabel(parts[0])})`
+    : formatLabel(path);
+};
 export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -83,6 +117,19 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
   });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
+
+  const columns = useMemo(() => {
+    const availablePaths = new Set(collectAttributePaths(profiles));
+    const preferredColumns = COLUMNS.filter(([, path]) =>
+      availablePaths.has(path),
+    );
+    const preferredPaths = new Set(preferredColumns.map(([, path]) => path));
+    const dynamicColumns = [...availablePaths]
+      .filter((path) => !preferredPaths.has(path))
+      .sort((a, b) => a.localeCompare(b))
+      .map((path) => [labelForPath(path), path]);
+    return [...preferredColumns, ...dynamicColumns];
+  }, [profiles]);
 
   useEffect(() => {
     let active = true;
@@ -113,8 +160,11 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
     const matching = profiles.filter(
       (profile) =>
         !term ||
-        COLUMNS.some(([, key]) =>
-          String(valueAt(profile, key)).toLocaleLowerCase().includes(term),
+        ["personal_details.first_name", "personal_details.last_name"].some(
+          (key) =>
+            formatValue(valueAt(profile, key))
+              .toLocaleLowerCase()
+              .includes(term),
         ),
     );
     return matching.sort((a, b) => {
@@ -125,7 +175,7 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
       );
       return sort.direction === "asc" ? result : -result;
     });
-  }, [profiles, query, sort]);
+  }, [profiles, query, sort, columns]);
   const pageCount = Math.max(1, Math.ceil(filteredProfiles.length / PAGE_SIZE));
   const pageProfiles = filteredProfiles.slice(
     (page - 1) * PAGE_SIZE,
@@ -200,8 +250,8 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                 type="search"
                 value={query}
                 onChange={(event) => updateQuery(event.target.value)}
-                placeholder="Search profiles"
-                aria-label="Search profiles"
+                placeholder="Search by first or last name"
+                aria-label="Search by first or last name"
               />
             </label>
           </div>
@@ -246,7 +296,7 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
               </span>
               <div>
                 <strong>No matching profiles</strong>
-                <p>Try a different name, email, city, or department.</p>
+                <p>Try a different first or last name.</p>
               </div>
             </div>
           ) : (
@@ -258,7 +308,7 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                       <thead>
                         <tr>
                           <th className="row-number-heading">#</th>
-                          {COLUMNS.map(([label, key]) => (
+                          {columns.map(([label, key]) => (
                             <th
                               key={key}
                               aria-sort={
@@ -307,7 +357,7 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                                 (page - 1) * PAGE_SIZE + index + 1,
                               ).padStart(2, "0")}
                             </td>
-                            {COLUMNS.map(([label, key]) => (
+                            {columns.map(([label, key]) => (
                               <td
                                 key={key}
                                 data-field={key}
@@ -317,10 +367,10 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                                     : ""
                                 }
                               >
-                                {key === "skills_experience" &&
-                                String(valueAt(profile, key)).length > 20
-                                  ? `${String(valueAt(profile, key)).slice(0, 20)}...`
-                                  : valueAt(profile, key) || "—"}
+                                {TRUNCATED_FIELDS.has(key) &&
+                                formatValue(valueAt(profile, key)).length > 20
+                                  ? `${formatValue(valueAt(profile, key)).slice(0, 20)}...`
+                                  : formatValue(valueAt(profile, key))}
                                 {key === "personal_details.gender" && (
                                   <span className="sr-only"> ({label})</span>
                                 )}
@@ -420,28 +470,40 @@ export default function DashboardPage({ onLogout, theme, onToggleTheme }) {
                 <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
               </button>
             </div>
-            {GROUPS.map(([title, key]) => (
-              <div className="detail-group" key={key}>
-                <h3>{title}</h3>
-                <dl>
-                  {Object.entries(selected[key] || {}).map(([field, value]) => (
-                    <div key={field}>
-                      <dt>{LABELS[field] || field}</dt>
-                      <dd>{value || "—"}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            ))}
+            {Object.entries(selected)
+              .filter(
+                ([key, value]) =>
+                  !RESERVED_FIELDS.has(key) &&
+                  value &&
+                  typeof value === "object" &&
+                  !Array.isArray(value),
+              )
+              .map(([key, values]) => (
+                <div className="detail-group" key={key}>
+                  <h3>{formatLabel(key)}</h3>
+                  <dl>
+                    {Object.entries(values).map(([field, value]) => (
+                      <div key={field}>
+                        <dt>{formatLabel(field)}</dt>
+                        <dd>{formatValue(value)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
             <div className="detail-group">
               <h3>Additional information</h3>
               <dl>
-                {["skills_experience", "notes", "date"]
-                  .filter((key) => selected[key] !== undefined)
-                  .map((key) => (
+                {Object.entries(selected)
+                  .filter(
+                    ([key, value]) =>
+                      !RESERVED_FIELDS.has(key) &&
+                      (!value || typeof value !== "object" || Array.isArray(value)),
+                  )
+                  .map(([key, value]) => (
                     <div key={key}>
-                      <dt>{LABELS[key]}</dt>
-                      <dd>{selected[key] || "—"}</dd>
+                      <dt>{formatLabel(key)}</dt>
+                      <dd>{formatValue(value)}</dd>
                     </div>
                   ))}
               </dl>
