@@ -2,7 +2,7 @@
   "data_json": "data/output/json/scraped_profiles.json",
   "template_pdf": "template/profile_data_form.pdf",
   "output_dir": "data/output/pdf/profiles",
-  "output_box": "data/output/box",
+  "output_box": "data/output/debug/box",
   "encoding": "utf-8",
   "expected_pages": 2,
   "missing_value": "N/A",
@@ -244,5 +244,20 @@
     "index_start": 1,
     "index_width": 2,
     "pattern": "profile_{index}_{name}.pdf"
+  },
+  "photo": {
+    "page_index": 0,
+    "left": 462.2756,
+    "bottom": 584.8898,
+    "width": 85,
+    "height": 105,
+    "border_color": "#aab3ad",
+    "border_width": 0.5
+  },
+  "bounding_boxes": {
+    "preview_color": "#ff0000",
+    "preview_line_width": 1,
+    "export_json": "data/output/debug/json/profile_template_bounding_boxes.json",
+    "coordinate_system": "PDF points; origin at bottom-left"
   }
 }

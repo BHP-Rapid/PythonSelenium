@@ -9,15 +9,15 @@
   "selectors": {
     "username": {
       "by": "XPATH",
-      "value": "//*[@id=\"username\"]"
+      "value": "//label[normalize-space(.)='Username']/following-sibling::input[1]"
     },
     "password": {
       "by": "XPATH",
-      "value": "//*[@id=\"password\"]"
+      "value": "//label[normalize-space(.)='Password']/following-sibling::input[1]"
     },
     "login_button": {
       "by": "XPATH",
-      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" login-button \")]"
+      "value": "//button[normalize-space(.)='Sign in']"
     },
     "login_error": {
       "by": "XPATH",
@@ -25,7 +25,7 @@
     },
     "table": {
       "by": "XPATH",
-      "value": "//*[@data-region='profile-results']//table[.//tbody//tr] | //section[@aria-label='Profile directory']//table[.//tbody//tr[@data-record='profile']]"
+      "value": "//h2[normalize-space(.)='All profiles']/following::table[.//tbody//tr][1]"
     },
     "rows": {
       "by": "XPATH",
@@ -37,23 +37,23 @@
     },
     "modal": {
       "by": "XPATH",
-      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" detail-modal \")]"
+      "value": "//*[@role='dialog' and @aria-modal='true']"
     },
     "modal_group": {
       "by": "XPATH",
-      "value": ".//*[contains(concat(\" \", normalize-space(@class), \" \"), \" detail-group \")]"
+      "value": ".//h3[normalize-space(.)!='']/parent::*[.//dl]"
     },
     "modal_close": {
       "by": "XPATH",
-      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" modal-close \")]"
+      "value": "//button[@aria-label='Close details']"
     },
     "next_page": {
       "by": "XPATH",
-      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" pagination \")]//button[@aria-label=\"Next page\"]"
+      "value": "//button[@aria-label='Next page']"
     },
     "page_indicator": {
       "by": "XPATH",
-      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" pagination \")]//span"
+      "value": "//*[starts-with(normalize-space(.), 'Page ') and contains(normalize-space(.), ' of ')]"
     },
     "modal_heading": {
       "by": "XPATH",
@@ -81,11 +81,11 @@
     },
     "previous_page": {
       "by": "XPATH",
-      "value": "//button[@aria-label=\"Previous page\"]"
+      "value": "//button[@aria-label='Previous page']"
     },
     "results_summary": {
       "by": "XPATH",
-      "value": "//*[contains(concat(\" \", normalize-space(@class), \" \"), \" panel-toolbar \")]//p"
+      "value": "//h2[normalize-space(.)='All profiles']/following-sibling::p[1]"
     }
   },
   "field_map": {

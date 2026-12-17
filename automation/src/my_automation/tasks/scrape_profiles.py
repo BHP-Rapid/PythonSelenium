@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import logging
 import re
@@ -65,7 +67,7 @@ def make_empty_profile():
             "highest_degree": "", "field_of_study": "", "institution": "",
             "year_completed": "",
         },
-        "skills_experience": "", "notes": "", "date": "",
+        "skills_experience": "", "notes": "", "date": "", "photo": "",
     }
 
 
@@ -146,6 +148,56 @@ def read_profile_modal(modal):
     return profile
 
 
+def scrape_profile_photo(driver, modal, profile):
+    """Download the profile modal photo and return its project-relative path."""
+    images = modal.find_elements(By.CSS_SELECTOR, "img.detail-photo")
+    if not images:
+        return ""
+
+    email = profile["contact_information"]["email"].strip().casefold()
+    if not email:
+        email = " ".join((
+            profile["personal_details"]["first_name"],
+            profile["personal_details"]["last_name"],
+        )).casefold()
+    photo_id = hashlib.sha256(email.encode("utf-8")).hexdigest()[:16]
+    try:
+        result = driver.execute_async_script("""
+            const url = arguments[0];
+            const done = arguments[arguments.length - 1];
+            fetch(url).then(response => {
+                if (!response.ok) throw new Error(`Photo request failed: ${response.status}`);
+                return response.blob();
+            }).then(blob => {
+                const reader = new FileReader();
+                reader.onloadend = () => done({
+                    contentType: blob.type,
+                    data: reader.result.split(",")[1]
+                });
+                reader.onerror = () => done({error: "Could not read downloaded photo"});
+                reader.readAsDataURL(blob);
+            }).catch(error => done({error: String(error)}));
+        """, images[0].get_attribute("src"))
+        if not result or result.get("error") or not result.get("data"):
+            raise ValueError((result or {}).get("error", "Empty photo response"))
+        extensions = {
+            "image/jpeg": ".jpg",
+            "image/png": ".png",
+            "image/webp": ".webp",
+        }
+        extension = extensions.get(result.get("contentType", "").split(";")[0].lower())
+        if not extension:
+            raise ValueError(f"Unsupported photo type: {result.get('contentType')}")
+        photo_dir = PROJECT_ROOT / "data" / "output" / "images" / "profiles"
+        photo_dir.mkdir(parents=True, exist_ok=True)
+        photo_path = photo_dir / f"{photo_id}{extension}"
+        photo_path.write_bytes(base64.b64decode(result["data"]))
+        return photo_path.relative_to(PROJECT_ROOT).as_posix()
+    except Exception as error:
+        LOGGER.warning("Could not scrape profile photo: %s", error)
+        return ""
+
+
 def close_modal(driver, wait):
     try:
         wait.until(EC.element_to_be_clickable(SELECTORS["modal_close"])).click()
@@ -169,7 +221,9 @@ def scrape_row(driver, wait, row_index, retries):
             except ElementClickInterceptedException:
                 driver.execute_script("arguments[0].click();", button)
             modal = wait.until(EC.visibility_of_element_located(SELECTORS["modal"]))
-            return read_profile_modal(modal)
+            profile = read_profile_modal(modal)
+            profile["photo"] = scrape_profile_photo(driver, modal, profile)
+            return profile
         except (TimeoutException, NoSuchElementException, StaleElementReferenceException, ElementClickInterceptedException, WebDriverException) as error:
             last_error = error
             if attempt < retries:

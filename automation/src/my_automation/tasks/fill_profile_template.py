@@ -75,11 +75,11 @@ def detect_template(page, reader, config):
     return labels, lines
 
 
-def draw_bounding_boxes(page_canvas, labels):
+def draw_bounding_boxes(page_canvas, labels, settings):
     """Draw detected text bounding boxes in red for template inspection."""
     page_canvas.saveState()
-    page_canvas.setStrokeColor(HexColor("#ff0000"))
-    page_canvas.setLineWidth(1)
+    page_canvas.setStrokeColor(HexColor(settings["preview_color"]))
+    page_canvas.setLineWidth(settings["preview_line_width"])
     for occurrences in labels.values():
         for bounds in occurrences:
             page_canvas.rect(
@@ -103,7 +103,7 @@ def save_bounding_box_previews(template_path, pages_config, output_dir, config):
         page_size = (float(page.mediabox.width), float(page.mediabox.height))
         overlay_buffer = BytesIO()
         page_canvas = canvas.Canvas(overlay_buffer, pagesize=page_size)
-        draw_bounding_boxes(page_canvas, labels)
+        draw_bounding_boxes(page_canvas, labels, config["bounding_boxes"])
         page_canvas.save()
         overlay_buffer.seek(0)
         writer = PdfWriter()
@@ -113,6 +113,41 @@ def save_bounding_box_previews(template_path, pages_config, output_dir, config):
         with output_path.open("wb") as destination:
             writer.write(destination)
         LOGGER.info("Saved bounding box preview to %s", output_path)
+
+
+def export_bounding_boxes(template_path, pages_config, config):
+    """Export detected template label bounds and names as JSON."""
+    boxes = []
+    export_settings = config["bounding_boxes"]
+    output_path = PROJECT_ROOT / export_settings["export_json"]
+    for page_index, _ in enumerate(pages_config):
+        reader = PdfReader(str(template_path))
+        page = reader.pages[page_index]
+        labels, _ = detect_template(page, reader, config)
+        for name, occurrences in labels.items():
+            for occurrence, bounds in enumerate(occurrences):
+                boxes.append({
+                    "name": name,
+                    "page": page_index + 1,
+                    "occurrence": occurrence,
+                    "left": bounds["left"],
+                    "bottom": bounds["bottom"],
+                    "right": bounds["right"],
+                    "top": bounds["top"],
+                    "width": bounds["right"] - bounds["left"],
+                    "height": bounds["top"] - bounds["bottom"],
+                })
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        json.dumps({
+            "template": str(template_path.relative_to(PROJECT_ROOT)),
+            "coordinate_system": export_settings["coordinate_system"],
+            "boxes": boxes,
+        }, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    LOGGER.info("Exported %d template bounding boxes to %s", len(boxes), output_path)
 
 
 def find_label(labels, text, occurrence=0):
@@ -177,6 +212,34 @@ def draw_boxed_value(page_canvas, labels, lines, box, profile, config, style):
     )
 
 
+def draw_profile_photo(page_canvas, profile, page_index, config):
+    """Draw a scraped profile photo in the template's photo frame."""
+    settings = config["photo"]
+    if not settings or page_index != settings["page_index"]:
+        return
+    photo = profile.get("photo")
+    if not photo:
+        return
+    photo_path = Path(photo)
+    if not photo_path.is_absolute():
+        photo_path = PROJECT_ROOT / photo_path
+    if not photo_path.is_file():
+        LOGGER.warning("Profile photo not found: %s", photo_path)
+        return
+
+    left, bottom = settings["left"], settings["bottom"]
+    width, height = settings["width"], settings["height"]
+    page_canvas.drawImage(
+        str(photo_path), left, bottom, width, height,
+        preserveAspectRatio=True, anchor="c", mask="auto",
+    )
+    page_canvas.saveState()
+    page_canvas.setStrokeColor(HexColor(settings["border_color"]))
+    page_canvas.setLineWidth(settings["border_width"])
+    page_canvas.rect(left, bottom, width, height, stroke=1, fill=0)
+    page_canvas.restoreState()
+
+
 def draw_gender_mark(page_canvas, labels, profile, config):
     settings = config["gender_mark"]
     gender = str(get_value(profile, settings["profile_path"])).casefold()
@@ -218,6 +281,7 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     box_output_dir.mkdir(parents=True, exist_ok=True)
     save_bounding_box_previews(template_path, config["pages"], box_output_dir, config)
+    export_bounding_boxes(template_path, config["pages"], config)
     for old_pdf in output_dir.glob(config["filename"]["cleanup_glob"]):
         old_pdf.unlink()
 
@@ -244,6 +308,8 @@ def main():
             )
             overlay_buffer = BytesIO()
             page_canvas = canvas.Canvas(overlay_buffer, pagesize=page_size)
+
+            draw_profile_photo(page_canvas, profile, page_index, config)
 
             for field in page_config["fields"]:
                 draw_labeled_value(page_canvas, labels, lines, field, profile, config)
