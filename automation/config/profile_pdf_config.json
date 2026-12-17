@@ -24,8 +24,7 @@
     "color": "#17324d",
     "paragraph_style_name": "profile_value",
     "box_max_height": 80,
-    "box_padding": 12,
-    "box_text_offset": -12
+    "box_padding": 0
   },
   "gender_mark": {
     "profile_path": [
@@ -214,12 +213,14 @@
       "boxes": [
         {
           "heading": "SKILLS & EXPERIENCE",
+          "marker": "#skill",
           "path": [
             "skills_experience"
           ]
         },
         {
           "heading": "NOTES",
+          "marker": "#notes",
           "path": [
             "notes"
           ]
@@ -256,6 +257,7 @@
   },
   "bounding_boxes": {
     "preview_color": "#ff0000",
+    "marker_preview_color": "#0077d9",
     "preview_line_width": 1,
     "export_json": "data/output/debug/json/profile_template_bounding_boxes.json",
     "coordinate_system": "PDF points; origin at bottom-left"

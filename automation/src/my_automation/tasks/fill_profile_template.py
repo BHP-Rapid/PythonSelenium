@@ -6,7 +6,7 @@ import json
 from xml.sax.saxutils import escape
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ContentStream
+from pypdf.generic import ArrayObject, ContentStream, NameObject
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
@@ -14,6 +14,7 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph
 
 from my_automation.logger import setup_logging
+from my_automation.utils.pdf_annotation_utils import align_marker_annotations
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_PATH = PROJECT_ROOT / "config" / "profile_pdf_config.json"
@@ -59,6 +60,30 @@ def detect_template(page, reader, config):
         })
 
     page.extract_text(visitor_text=collect_text)
+    # Text added in PDF viewers is often stored as an annotation, not page text.
+    # Identify markers by their contents and rectangle; their font color may vary.
+    marker_names = {
+        box["marker"]
+        for page_config in config["pages"]
+        for box in page_config.get("boxes", [])
+        if "marker" in box
+    }
+    align_marker_annotations(page, marker_names)
+    annotations = page.get("/Annots")
+    if annotations:
+        for annotation_ref in annotations.get_object():
+            annotation = annotation_ref.get_object()
+            marker = str(annotation.get("/Contents", "")).strip()
+            if not marker.startswith("#") or "/Rect" not in annotation:
+                continue
+            left, bottom, right, top = map(float, annotation["/Rect"])
+            labels.setdefault(marker, []).append({
+                "left": left,
+                "right": right,
+                "bottom": bottom,
+                "top": top,
+                "baseline": bottom,
+            })
     lines = []
     current = None
     for operands, operator in ContentStream(page.get_contents(), reader).operations:
@@ -76,11 +101,16 @@ def detect_template(page, reader, config):
 
 
 def draw_bounding_boxes(page_canvas, labels, settings):
-    """Draw detected text bounding boxes in red for template inspection."""
+    """Draw label bounds in red and value marker bounds in blue."""
     page_canvas.saveState()
-    page_canvas.setStrokeColor(HexColor(settings["preview_color"]))
     page_canvas.setLineWidth(settings["preview_line_width"])
-    for occurrences in labels.values():
+    for name, occurrences in labels.items():
+        color = (
+            settings["marker_preview_color"]
+            if name.startswith("#")
+            else settings["preview_color"]
+        )
+        page_canvas.setStrokeColor(HexColor(color))
         for bounds in occurrences:
             page_canvas.rect(
                 bounds["left"],
@@ -201,17 +231,33 @@ def find_box_start(label_box, lines, config):
 
 
 def draw_boxed_value(page_canvas, labels, lines, box, profile, config, style):
-    heading_box = find_label(labels, box["heading"])
-    top_line = find_box_start(heading_box, lines, config)
+    marker_box = find_label(labels, box["marker"])
     text = config["text"]
     value = get_value(profile, box["path"])
     paragraph = Paragraph(escape(str(value or config["missing_value"])), style)
-    width = top_line["right"] - top_line["left"] - 2 * text["box_padding"]
+    box_line = find_box_start(find_label(labels, box["heading"]), lines, config)
+    width = box_line["right"] - marker_box["left"] - text["box_padding"]
     _, height = paragraph.wrap(width, text["box_max_height"])
     paragraph.drawOn(
         page_canvas,
-        top_line["left"] + text["box_padding"],
-        top_line["y"] - text["box_text_offset"] - height,
+        marker_box["left"] + text["box_padding"],
+        marker_box["top"] - text["box_padding"] - height,
+    )
+
+
+def remove_value_marker_annotations(page):
+    """Remove placeholder annotations after their positions have been used."""
+    annotations = page.get("/Annots")
+    if not annotations:
+        return
+    page[NameObject("/Annots")] = ArrayObject(
+        [
+            annotation_ref
+            for annotation_ref in annotations.get_object()
+            if not str(
+                annotation_ref.get_object().get("/Contents", "")
+            ).strip().startswith("#")
+        ]
     )
 
 
@@ -325,6 +371,7 @@ def main():
             overlay_buffer.seek(0)
             writer.add_page(template_page)
             writer.pages[-1].merge_page(PdfReader(overlay_buffer).pages[0])
+            remove_value_marker_annotations(writer.pages[-1])
 
         name_parts = [
             str(get_value(profile, path))
