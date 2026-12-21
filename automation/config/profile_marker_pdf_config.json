@@ -1,0 +1,87 @@
+{
+  "data_json": "data/output/json/scraped_profiles.json",
+  "template_pdf": "template/profile_data_form.pdf",
+  "output_dir": "data/output/pdf/profiles_marker",
+  "missing_value": "N/A",
+  "text": {
+    "font_name": "Helvetica",
+    "font_size": 9,
+    "line_leading": 11,
+    "color": "#17324d"
+  },
+  "filename": {
+    "cleanup_glob": "profile_*.pdf",
+    "pattern": "profile_{index:02d}_{name}.pdf",
+    "name_paths": [
+      ["personal_details", "first_name"],
+      ["personal_details", "last_name"]
+    ]
+  },
+  "pages": [
+    {
+      "photo": {
+        "left": 462.2756,
+        "bottom": 584.8898,
+        "width": 85,
+        "height": 105,
+        "border_color": "#aab3ad",
+        "border_width": 0.5
+      },
+      "gender_mark": {
+        "path": ["personal_details", "gender"],
+        "markers": {
+          "male": "#g_male",
+          "female": "#g_female"
+        },
+        "text": "v",
+        "font_name": "Helvetica-Bold",
+        "font_size": 10,
+        "color": "#17324d",
+        "baseline_offset": 4
+      },
+      "fields": [
+        { "marker": "#first_name", "path": ["personal_details", "first_name"] },
+        { "marker": "#last_name", "path": ["personal_details", "last_name"] },
+        { "marker": "#date_of_birth", "path": ["personal_details", "date_of_birth"] },
+        { "marker": "#nationality", "path": ["personal_details", "nationality"] },
+        { "marker": "#email", "path": ["contact_information", "email"] },
+        { "marker": "#phone", "path": ["contact_information", "phone"] },
+        { "marker": "#street_address", "path": ["contact_information", "street_address"] },
+        { "marker": "#city", "path": ["contact_information", "city"] },
+        { "marker": "#postal_code", "path": ["contact_information", "postal_code"] },
+        { "marker": "#country", "path": ["contact_information", "country"] },
+        { "marker": "#contact_name", "path": ["emergency_contact", "name"] },
+        { "marker": "#contact_relationship", "path": ["emergency_contact", "relationship"] },
+        { "marker": "#contact_phone", "path": ["emergency_contact", "phone"] }
+      ]
+    },
+    {
+      "fields": [
+        { "marker": "#job_title", "path": ["current_position", "job_title"] },
+        { "marker": "#department", "path": ["current_position", "department"] },
+        { "marker": "#employer", "path": ["current_position", "employer_organization"] },
+        { "marker": "#work_email", "path": ["current_position", "work_email"] },
+        { "marker": "#start_date", "path": ["current_position", "start_date"] },
+        { "marker": "#degree", "path": ["education", "highest_degree"] },
+        { "marker": "#field_of_study", "path": ["education", "field_of_study"] },
+        { "marker": "#institution", "path": ["education", "institution"] },
+        { "marker": "#year_completed", "path": ["education", "year_completed"] },
+        { "marker": "#date", "path": ["date"] }
+      ],
+      "boxes": [
+        {
+          "marker": "#skill",
+          "path": ["skills_experience"],
+          "width": 480,
+          "height": 70
+        },
+        {
+          "marker": "#notes",
+          "path": ["notes"],
+          "width": 480,
+          "height": 48
+        }
+      ]
+    }
+  ]
+}
