@@ -29,6 +29,10 @@ from reportlab.platypus import Paragraph
 
 from my_automation.logger import setup_logging
 from my_automation.utils.pdf_annotation_utils import remove_marker_annotations
+from my_automation.utils.pdf_bounding_boxes import (
+    save_bounding_box_preview,
+    save_bounding_boxes_json,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_PATH = PROJECT_ROOT / "config" / "profile_marker_pdf_config.json"
@@ -300,6 +304,13 @@ def main():
 
     spacing = ask_field_spacing(template_path, config)
     LOGGER.info("Using %s", spacing)
+
+    preview_path = PROJECT_ROOT / config["bounding_box_preview"]
+    save_bounding_box_preview(template_path, preview_path)
+    LOGGER.info("Saved bounding box preview to %s", preview_path)
+    json_path = PROJECT_ROOT / config["bounding_box_json"]
+    box_count = save_bounding_boxes_json(template_path, json_path)
+    LOGGER.info("Saved %d bounding boxes to %s", box_count, json_path)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for old_pdf in output_dir.glob(config["filename"]["cleanup_glob"]):

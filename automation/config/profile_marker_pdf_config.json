@@ -2,6 +2,8 @@
   "data_json": "data/output/json/scraped_profiles.json",
   "template_pdf": "template/profile_data_form.pdf",
   "output_dir": "data/output/pdf/profiles_marker",
+  "bounding_box_preview": "data/output/debug/marker_template_boxes.pdf",
+  "bounding_box_json": "data/output/debug/marker_template_boxes.json",
   "missing_value": "N/A",
   "text": {
     "font_name": "Helvetica",
