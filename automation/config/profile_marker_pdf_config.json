@@ -22,10 +22,7 @@
   "pages": [
     {
       "photo": {
-        "left": 462.2756,
-        "bottom": 584.8898,
-        "width": 85,
-        "height": 105,
+        "marker": "#photo",
         "border_color": "#aab3ad",
         "border_width": 0.5
       },

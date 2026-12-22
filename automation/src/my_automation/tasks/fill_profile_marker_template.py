@@ -3,6 +3,9 @@
 Each marker in the template (for example "#first_name") shows where one value
 goes. ``config/profile_marker_pdf_config.json`` maps markers to profile values.
 
+The photo goes in the frame (a rectangle drawn on the template) that contains
+the "#photo" marker, so moving or resizing the frame needs no config change.
+
 Hand-placed markers are never perfectly even, so single-line values are placed
 relative to the underline below their marker. The user enters one height and one
 left margin, which are used for every field:
@@ -21,7 +24,6 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ContentStream
 from reportlab.lib.colors import HexColor
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfgen import canvas
@@ -33,30 +35,17 @@ from my_automation.utils.pdf_bounding_boxes import (
     save_bounding_box_preview,
     save_bounding_boxes_json,
 )
+from my_automation.utils.pdf_template_layout import (
+    find_frame,
+    find_marker,
+    find_underlines,
+    read_markers,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_PATH = PROJECT_ROOT / "config" / "profile_marker_pdf_config.json"
 LOG_PATH = PROJECT_ROOT / "logs" / "fill_profile_marker_template.log"
 LOGGER = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class Marker:
-    """Position of a marker annotation on the page."""
-
-    left: float
-    right: float
-    bottom: float
-    top: float
-
-
-@dataclass(frozen=True)
-class Line:
-    """Horizontal line drawn on the template."""
-
-    left: float
-    right: float
-    y: float
 
 
 @dataclass(frozen=True)
@@ -82,66 +71,12 @@ def get_value(record, path):
     return record
 
 
+def get_marker_names(fields):
+    return [field["marker"] for field in fields]
+
+
 def get_text(profile, path, config):
     return str(get_value(profile, path) or config["missing_value"])
-
-
-# --- Markers -----------------------------------------------------------------
-
-
-def read_markers(page):
-    """Return every "#" marker on the page by name."""
-    markers = {}
-    for annotation_ref in page.get("/Annots") or []:
-        annotation = annotation_ref.get_object()
-        name = str(annotation.get("/Contents", "")).strip()
-        if not name.startswith("#"):
-            continue
-        if name in markers:
-            raise ValueError(f"Marker used more than once on a page: {name}")
-        left, bottom, right, top = map(float, annotation["/Rect"])
-        markers[name] = Marker(left, right, bottom, top)
-    return markers
-
-
-def find_marker(markers, name):
-    if name not in markers:
-        raise ValueError(f"Marker not found in template: {name}")
-    return markers[name]
-
-
-def read_horizontal_lines(page, pdf):
-    """Return the lines drawn left to right on the page."""
-    lines = []
-    start = None
-    for operands, operator in ContentStream(page.get_contents(), pdf).operations:
-        if operator == b"m":  # Move to a point.
-            start = tuple(map(float, operands))
-        elif operator == b"l" and start:  # Draw a line to a point.
-            end = tuple(map(float, operands))
-            if abs(start[1] - end[1]) < 0.1 and end[0] > start[0]:
-                lines.append(Line(left=start[0], right=end[0], y=start[1]))
-            start = end
-    return lines
-
-
-def find_underlines(page, pdf, fields):
-    """Return (marker, underline) for each field: the nearest line below it."""
-    markers = read_markers(page)
-    lines = read_horizontal_lines(page, pdf)
-    pairs = []
-    for field in fields:
-        marker = find_marker(markers, field["marker"])
-        lines_below = [
-            line for line in lines
-            if line.y < marker.top
-            and line.left < marker.right
-            and line.right > marker.left
-        ]
-        if not lines_below:
-            raise ValueError(f"No underline found below marker {field['marker']}")
-        pairs.append((marker, max(lines_below, key=lambda line: line.y)))
-    return pairs
 
 
 # --- User input --------------------------------------------------------------
@@ -168,7 +103,9 @@ def ask_field_spacing(template_path, config):
     pairs = [
         pair
         for page, page_config in zip(reader.pages, config["pages"])
-        for pair in find_underlines(page, reader, page_config.get("fields", []))
+        for pair in find_underlines(
+            page, reader, get_marker_names(page_config.get("fields", []))
+        )
     ]
     print("Spacing for all fields, in PDF points (1 point = 0.35 mm)")
     return FieldSpacing(
@@ -228,7 +165,7 @@ def draw_gender_mark(page_canvas, markers, settings, profile):
     page_canvas.drawString(marker.left, y, settings["text"])
 
 
-def draw_photo(page_canvas, settings, profile):
+def draw_photo(page_canvas, frame, settings, profile):
     """Draw the photo in its frame; skip it when the profile has no photo."""
     photo = profile.get("photo")
     if not photo:
@@ -237,16 +174,14 @@ def draw_photo(page_canvas, settings, profile):
     if not photo_path.is_file():
         LOGGER.warning("Profile photo not found: %s", photo_path)
         return
-    frame = (
-        settings["left"], settings["bottom"], settings["width"], settings["height"]
-    )
+    position = (frame.left, frame.bottom, frame.width, frame.height)
     page_canvas.drawImage(
-        str(photo_path), *frame,
+        str(photo_path), *position,
         preserveAspectRatio=True, anchor="c", mask="auto",
     )
     page_canvas.setStrokeColor(HexColor(settings["border_color"]))
     page_canvas.setLineWidth(settings["border_width"])
-    page_canvas.rect(*frame, stroke=1, fill=0)
+    page_canvas.rect(*position, stroke=1, fill=0)
 
 
 # --- PDF generation ----------------------------------------------------------
@@ -256,13 +191,16 @@ def fill_page(page, pdf, page_config, spacing, profile, config):
     """Draw the profile values on top of a template page."""
     markers = read_markers(page)
     fields = page_config.get("fields", [])
-    underlines = find_underlines(page, pdf, fields)
+    underlines = find_underlines(page, pdf, get_marker_names(fields))
+    photo_settings = page_config.get("photo")
+    if photo_settings:
+        photo_frame = find_frame(page, pdf, photo_settings["marker"])
     buffer = BytesIO()
     page_size = (float(page.mediabox.width), float(page.mediabox.height))
     page_canvas = canvas.Canvas(buffer, pagesize=page_size)
 
-    if "photo" in page_config:
-        draw_photo(page_canvas, page_config["photo"], profile)
+    if photo_settings:
+        draw_photo(page_canvas, photo_frame, photo_settings, profile)
     draw_fields(page_canvas, underlines, fields, spacing, profile, config)
     if "gender_mark" in page_config:
         draw_gender_mark(page_canvas, markers, page_config["gender_mark"], profile)
