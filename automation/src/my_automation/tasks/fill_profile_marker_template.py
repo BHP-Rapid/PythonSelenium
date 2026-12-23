@@ -1,21 +1,3 @@
-"""Fill the profile PDF template using "#marker" annotations as positions.
-
-Each marker in the template (for example "#first_name") shows where one value
-goes. ``config/profile_marker_pdf_config.json`` maps markers to profile values.
-
-The photo goes in the frame (a rectangle drawn on the template) that contains
-the "#photo" marker, so moving or resizing the frame needs no config change.
-
-Hand-placed markers are never perfectly even, so single-line values are placed
-relative to the underline below their marker. The user enters one height and one
-left margin, which are used for every field:
-
-    x = underline.left + left margin
-    y = underline.y + height
-
-To add a field: put a new marker in the template PDF, then add it to the config.
-All coordinates are PDF points with the origin at the bottom-left of the page.
-"""
 from dataclasses import dataclass
 from io import BytesIO
 import json
@@ -273,3 +255,22 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+"""Fill the profile PDF template using "#marker" annotations as positions.
+
+Each marker in the template (for example "#first_name") shows where one value
+goes. ``config/profile_marker_pdf_config.json`` maps markers to profile values.
+
+The photo goes in the frame (a rectangle drawn on the template) that contains
+the "#photo" marker, so moving or resizing the frame needs no config change.
+
+Hand-placed markers are never perfectly even, so single-line values are placed
+relative to the underline below their marker. The user enters one height and one
+left margin, which are used for every field:
+
+    x = underline.left + left margin
+    y = underline.y + height
+
+To add a field: put a new marker in the template PDF, then add it to the config.
+All coordinates are PDF points with the origin at the bottom-left of the page.
+"""

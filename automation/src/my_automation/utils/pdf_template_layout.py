@@ -1,11 +1,3 @@
-"""Read the layout of a PDF template: "#" markers, lines and rectangles.
-
-Markers are annotations whose text starts with "#", added in a PDF viewer to show
-where a value goes. Lines and rectangles are read from the page's drawing
-instructions, so underlines and frames can be found next to a marker.
-
-All coordinates are PDF points with the origin at the bottom-left of the page.
-"""
 from dataclasses import dataclass
 
 from pypdf.generic import ContentStream
@@ -131,3 +123,12 @@ def find_underlines(page, pdf, marker_names):
             raise ValueError(f"No underline found below marker {name}")
         pairs.append((marker, max(lines_below, key=lambda line: line.y)))
     return pairs
+
+"""Read the layout of a PDF template: "#" markers, lines and rectangles.
+
+Markers are annotations whose text starts with "#", added in a PDF viewer to show
+where a value goes. Lines and rectangles are read from the page's drawing
+instructions, so underlines and frames can be found next to a marker.
+
+All coordinates are PDF points with the origin at the bottom-left of the page.
+"""
